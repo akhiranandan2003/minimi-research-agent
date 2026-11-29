@@ -110,6 +110,38 @@ test('answer numbers are limited to extracted values, observation years, and der
   ), false);
 });
 
+test('answer validation rejects nearby values instead of rounding them into a match', () => {
+  const result = validateTemporalEvidence([
+    claim(baselineSource, { citation: 1 }),
+    claim(latestSource, { citation: 2 }),
+  ], [baselineSource, latestSource], targets, referenceDate);
+
+  assert.equal(result.verified, true);
+  assert.equal(validateTemporalAnswerNumbers(
+    'CPI inflation was 2.14% in 2020 [1] and 3.0% in 2025 [2].',
+    result.pair,
+  ), false);
+  assert.equal(validateTemporalAnswerNumbers(
+    'CPI inflation was 2.1% in 2020 [1] and 3.04% in 2025 [2].',
+    result.pair,
+  ), false);
+  assert.equal(validateTemporalAnswerNumbers(
+    'CPI inflation increased by 0.94 percentage points between 2020 and 2025 [1] [2].',
+    result.pair,
+  ), false);
+  assert.equal(validateTemporalAnswerNumbers(
+    'CPI inflation increased by 42.864% relative between 2020 and 2025 [1] [2].',
+    result.pair,
+  ), false);
+
+  // Numerically identical trailing-zero formatting remains valid, and a
+  // derived relative percentage may be rounded to two decimal places.
+  assert.equal(validateTemporalAnswerNumbers(
+    'CPI inflation moved from 2.100% in 2020 [1] to 3.000% in 2025 [2], a 0.900 pp increase (42.86% relative).',
+    result.pair,
+  ), true);
+});
+
 test('different units fail closed even when both periods and values are grounded', () => {
   const differentUnitSource = {
     ...latestSource,
