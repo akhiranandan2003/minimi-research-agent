@@ -267,9 +267,19 @@ function decimalPlaces(value) {
   return match ? match[1].length : 0;
 }
 
+function numberMatchesExactValue(value, target) {
+  if (!Number.isFinite(value) || !Number.isFinite(target)) return false;
+  const tolerance = Number.EPSILON * Math.max(1, Math.abs(value), Math.abs(target)) * 8;
+  return Math.abs(value - target) <= tolerance;
+}
+
 function numberMatchesRoundedValue(value, target, precision) {
   if (!Number.isFinite(value) || !Number.isFinite(target)) return false;
-  const safePrecision = Math.max(0, Math.min(6, precision));
+  const safePrecision = Math.max(0, Math.min(2, precision));
+  // A value may be rounded to at most two decimal places for a derived
+  // relative percentage. Do not accept extra digits that merely round to the
+  // same two-decimal result (for example, 42.864% instead of 42.86%).
+  if (decimalPlaces(value) > safePrecision) return false;
   return Number(value.toFixed(safePrecision)) === Number(target.toFixed(safePrecision));
 }
 
@@ -306,7 +316,6 @@ export function validateTemporalAnswerNumbers(answer, pair) {
     ? (delta / Math.abs(pair.first.numericValue)) * 100
     : null;
   const deltaUnit = isPercentUnit(pair.first.unit) ? 'percentage points' : pair.first.unit;
-  const deltaPrecision = Math.max(decimalPlaces(pair.first.value), decimalPlaces(pair.second.value));
 
   for (const match of matches) {
     const value = Number(match[0].replaceAll(',', ''));
@@ -316,11 +325,11 @@ export function validateTemporalAnswerNumbers(answer, pair) {
     if (isYear) continue;
 
     const isObservationValue = [pair.first, pair.second].some((claim) => (
-      numberMatchesRoundedValue(value, claim.numericValue, decimalPlaces(claim.value)) && unitAppears(after, claim.unit)
+      numberMatchesExactValue(value, claim.numericValue) && unitAppears(after, claim.unit)
     ));
     if (isObservationValue) continue;
 
-    const isAbsoluteDelta = numberMatchesRoundedValue(value, Math.abs(delta), deltaPrecision)
+    const isAbsoluteDelta = numberMatchesExactValue(value, Math.abs(delta))
       && unitAppears(after, deltaUnit);
     if (isAbsoluteDelta) continue;
 
