@@ -370,3 +370,47 @@ test('extractor rejects incomplete or non-JSON model responses', async () => {
     /did not complete/,
   );
 });
+
+test('range-valued evidence is rejected instead of silently using its first number', () => {
+  const rangeSource = {
+    ...baselineSource,
+    content: '2020 annual CPI inflation for all urban consumers in the United States was 2.1% to 2.5% annual average.',
+  };
+  const rangeClaim = claim(rangeSource, {
+    citation: 1,
+    value: '2.1% to 2.5%',
+    unit: '%',
+    period: '2020 annual',
+    quote: rangeSource.content,
+  });
+  const result = validateTemporalEvidence([
+    rangeClaim,
+    claim(latestSource, { citation: 2 }),
+  ], [rangeSource, latestSource], targets, referenceDate);
+
+  assert.equal(result.verified, false);
+  assert.ok(result.reasons.includes('missing_grounded_evidence:year:2020'));
+  assert.equal(result.claims.length, 1);
+});
+
+test('scalar evidence values still accept grouped numbers and explicit unit suffixes', () => {
+  const groupedSource = {
+    ...baselineSource,
+    content: '2020 annual CPI inflation for all urban consumers in the United States was 1,234.5 index points annual average.',
+  };
+  const groupedClaim = claim(groupedSource, {
+    citation: 1,
+    value: '1,234.5 index points',
+    unit: 'index points',
+    period: '2020 annual',
+    quote: groupedSource.content,
+  });
+  const result = validateTemporalEvidence([
+    groupedClaim,
+    claim(latestSource, { citation: 2 }),
+  ], [groupedSource, latestSource], targets, referenceDate);
+
+  assert.equal(result.claims[0].numericValue, 1234.5);
+  assert.equal(result.verified, false);
+  assert.ok(result.reasons.includes('not_like_for_like:unit'));
+});
