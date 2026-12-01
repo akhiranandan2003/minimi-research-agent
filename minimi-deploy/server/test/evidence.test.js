@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createTemporalAnswerExtractor,
   TEMPORAL_ANSWER_FORMAT,
+  validateTemporalAnswerEvidenceMentions,
   validateTemporalAnswerNumbers,
   validateTemporalEvidence,
 } from '../src/agent/evidence.js';
@@ -106,6 +107,32 @@ test('answer numbers are limited to extracted values, observation years, and der
   ), true);
   assert.equal(validateTemporalAnswerNumbers(
     'CPI inflation increased by 0.9% between 2020 and 2025 [1] [2].',
+    result.pair,
+  ), false);
+});
+
+
+test('final answer must state both grounded observations and attach each citation to the correct period', () => {
+  const result = validateTemporalEvidence([
+    claim(baselineSource, { citation: 1 }),
+    claim(latestSource, { citation: 2 }),
+  ], [baselineSource, latestSource], targets, referenceDate);
+
+  assert.equal(result.verified, true);
+  assert.equal(validateTemporalAnswerEvidenceMentions(
+    'CPI inflation was 2.1% in 2020 [1] and 3.0% in 2025 [2].',
+    result.pair,
+  ), true);
+  assert.equal(validateTemporalAnswerEvidenceMentions(
+    'CPI inflation was 3.0% in 2025 [2].',
+    result.pair,
+  ), false);
+  assert.equal(validateTemporalAnswerEvidenceMentions(
+    'CPI inflation was 2.1% in 2021 [1] and 3.0% in 2025 [2].',
+    result.pair,
+  ), false);
+  assert.equal(validateTemporalAnswerEvidenceMentions(
+    'CPI inflation was 2.1% in 2020 [2] and 3.0% in 2025 [1].',
     result.pair,
   ), false);
 });
@@ -313,6 +340,10 @@ test('an exact stored user message can provide a historical baseline distinct fr
   assert.equal(result.pair.first.sourceCitation, null);
   assert.equal(result.pair.second.evidenceType, 'web');
   assert.equal(result.pair.second.sourceCitation, 2);
+  assert.equal(validateTemporalAnswerEvidenceMentions(
+    'You previously reported 2.1% in 2020; the latest source reports 3.0% in 2025 [2].',
+    result.pair,
+  ), true);
 });
 
 test('structured extractor uses strict JSON schema and exposes no external tools', async () => {
