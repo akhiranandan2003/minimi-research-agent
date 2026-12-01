@@ -333,7 +333,7 @@ function claimObservationIsMentioned(answer, claim) {
 
     if (claim.evidenceType === 'web') {
       if (!Number.isInteger(claim.sourceCitation)) return false;
-      const nearestCitation = nearestMatch(citationMatches, match.index);
+      const nearestCitation = nearestMatch(citationMatches, nearestYear.index);
       if (!nearestCitation || Number(nearestCitation[1]) !== claim.sourceCitation) continue;
     }
     return true;
@@ -343,7 +343,7 @@ function claimObservationIsMentioned(answer, claim) {
 
 /**
  * Require both observations to appear in the final answer with their actual
- * observation years. For web claims, the nearest citation to each value must
+ * observation years. For web claims, the nearest citation to each observation year must
  * be that claim's source citation; a citation cannot be borrowed from the
  * other observation.
  */
