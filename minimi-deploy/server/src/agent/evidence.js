@@ -57,7 +57,7 @@ export const TEMPORAL_ANSWER_INSTRUCTIONS = [
   'Use null for every field that is not explicitly supported. A missing population or scope means comparability is not established.',
   'Treat percent (%) and percentage points (pp) as different units. Never label a percentage-point value as a percent or vice versa.',
   'A source publication date is not an observation date. observation_period must describe when the value was measured, not when the page was published.',
-  'The answer must distinguish values the user previously stated from claims in prior assistant messages and independently sourced facts. Cite every web-supported factual claim with the supplied [citation] number.',
+  'The answer must distinguish values the user previously stated from claims in prior assistant messages and independently sourced facts. State both verified observation values, units, and observation years. Place each web citation immediately after the observation it supports. Cite every web-supported factual claim with the supplied [citation] number.',
   'Only describe a comparison as like-for-like when both periods have the same metric, unit, geography, population, and scope. If the supplied evidence cannot establish that, state the missing information and do not calculate a change.',
 ].join('\n');
 
@@ -302,6 +302,54 @@ function unitAppears(textAfterValue, unit) {
   return Boolean(normalizedUnit)
     && normalizedSuffix.startsWith(normalizedUnit)
     && !/[a-z]/i.test(normalizedSuffix[normalizedUnit.length] || '');
+}
+
+
+function nearestMatch(matches, index) {
+  return matches.reduce((nearest, candidate) => (
+    !nearest || Math.abs(candidate.index - index) < Math.abs(nearest.index - index)
+      ? candidate
+      : nearest
+  ), null);
+}
+
+function claimObservationIsMentioned(answer, claim) {
+  const text = String(answer || '');
+  const targetValue = numericValue(claim?.value);
+  const targetYear = yearFrom(claim?.observationPeriod);
+  if (targetValue === null || targetYear === null) return false;
+
+  const yearMatches = [...text.matchAll(/\b(?:19|20)\d{2}\b/g)];
+  const citationMatches = [...text.matchAll(/\[(\d{1,2})\]/g)];
+  const numberMatches = [...text.matchAll(/-?\d[\d,]*(?:\.\d+)?/g)];
+
+  for (const match of numberMatches) {
+    if (Number(match[0].replaceAll(',', '')) !== targetValue) continue;
+    const after = text.slice(match.index + match[0].length, match.index + match[0].length + 48);
+    if (!unitAppears(after, claim.unit)) continue;
+
+    const nearestYear = nearestMatch(yearMatches, match.index);
+    if (!nearestYear || Number(nearestYear[0]) !== targetYear) continue;
+
+    if (claim.evidenceType === 'web') {
+      if (!Number.isInteger(claim.sourceCitation)) return false;
+      const nearestCitation = nearestMatch(citationMatches, match.index);
+      if (!nearestCitation || Number(nearestCitation[1]) !== claim.sourceCitation) continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Require both observations to appear in the final answer with their actual
+ * observation years. For web claims, the nearest citation to each value must
+ * be that claim's source citation; a citation cannot be borrowed from the
+ * other observation.
+ */
+export function validateTemporalAnswerEvidenceMentions(answer, pair) {
+  if (!pair?.first || !pair?.second) return false;
+  return [pair.first, pair.second].every((claim) => claimObservationIsMentioned(answer, claim));
 }
 
 function isPercentUnit(unit) {
