@@ -193,6 +193,36 @@ test('temporal runner fails closed when structured extraction is unavailable', a
 });
 
 
+
+test('temporal runner rejects citations attached to the wrong observation', async () => {
+  const fixture = createRunner({
+    responses: [
+      { id: 'baseline-search', output: [functionCall('baseline', 'official CPI inflation 2020 annual')] },
+      { id: 'latest-search', output: [functionCall('latest', 'latest CPI inflation 2025 annual')] },
+      { id: 'search-complete', output: [], output_text: 'Unstructured draft must not be used.' },
+    ],
+    extractor: async () => ({
+      answer: 'CPI inflation was 2.1% in 2020 [2] and 3.0% in 2025 [1].',
+      uncertainty: null,
+      evidence: [
+        webClaim({ citation: 1, value: '2.1%', period: '2020 annual', source: baselineSource }),
+        webClaim({ citation: 2, value: '3.0%', period: '2025 annual', source: latestSource }),
+      ],
+    }),
+  });
+
+  const result = await fixture.runAgent({
+    ...userContext,
+    conversationId: 'conversation-evidence-swapped-citations',
+    message: 'Compare CPI inflation in 2020 with the latest available figure.',
+  });
+
+  assert.match(result.answer, /could not verify a like-for-like comparison/i);
+  assert.match(result.answer, /supporting citations/);
+  assert.doesNotMatch(result.answer, /2\.1% in 2020 \[2\]/);
+  assert.equal(fixture.saved[1].metadata.temporalEvidence.verified, false);
+});
+
 test('temporal runner rejects a numeric change that is not derived from the validated pair', async () => {
   const fixture = createRunner({
     responses: [
