@@ -11,7 +11,7 @@ import {
   parseToolArguments,
   validateCitationReferences,
 } from './logic.js';
-import { validateTemporalAnswerNumbers, validateTemporalEvidence } from './evidence.js';
+import { validateTemporalAnswerEvidenceMentions, validateTemporalAnswerNumbers, validateTemporalEvidence } from './evidence.js';
 
 function getWebSearchCalls(response) {
   return (response.output || []).filter(isAllowedToolCall);
@@ -67,6 +67,8 @@ function buildTemporalUncertaintyAnswer({ evidenceCheck, targets, backedPeriods,
         : 'The sources do not establish that the observations are comparable.');
     } else if (reason === 'structured_evidence_extraction_unavailable') {
       details.push('Structured evidence validation was unavailable.');
+    } else if (reason === 'answer_missing_grounded_observations_or_citations') {
+      details.push('The draft did not clearly pair both observation values and years with their supporting citations.');
     } else if (reason === 'answer_contains_ungrounded_number_or_direction') {
       details.push('A numerical or directional claim did not pass the server-side evidence check.');
     } else if (reason === 'answer_missing_required_citations') {
@@ -307,15 +309,18 @@ export function createAgentRunner({
             const requiredCitations = requiredEvidenceCitations(evidenceCheck);
             const hasRequiredCitations = requiredCitations.every((citation) => answerCitations.has(citation));
             const numbersAreGrounded = validateTemporalAnswerNumbers(safeAnswer, evidenceCheck.pair);
+            const observationsAreGrounded = validateTemporalAnswerEvidenceMentions(safeAnswer, evidenceCheck.pair);
 
-            if (hasRequiredCitations && numbersAreGrounded && !safeAnswer.includes('[citation unavailable]')) {
+            if (hasRequiredCitations && observationsAreGrounded && numbersAreGrounded && !safeAnswer.includes('[citation unavailable]')) {
               answer = safeAnswer;
             } else {
               const reason = !numbersAreGrounded
                 ? 'answer_contains_ungrounded_number_or_direction'
                 : safeAnswer.includes('[citation unavailable]')
                   ? 'answer_contains_invalid_citation'
-                  : 'answer_missing_required_citations';
+                  : !hasRequiredCitations
+                    ? 'answer_missing_required_citations'
+                    : 'answer_missing_grounded_observations_or_citations';
               evidenceCheck = {
                 ...evidenceCheck,
                 verified: false,
