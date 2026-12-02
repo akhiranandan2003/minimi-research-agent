@@ -399,6 +399,27 @@ export function validateTemporalAnswerNumbers(answer, pair) {
   return true;
 }
 
+function conflictingObservationPeriods(claims, targets) {
+  const conflicting = [];
+  for (const target of targets) {
+    const observations = claims.filter((claim) => claim.periodId === target.id);
+    let hasConflict = false;
+    for (let index = 0; index < observations.length && !hasConflict; index += 1) {
+      for (let otherIndex = index + 1; otherIndex < observations.length; otherIndex += 1) {
+        const first = observations[index];
+        const second = observations[otherIndex];
+        if (!comparablePair(first, second).comparable) continue;
+        if (!numberMatchesExactValue(first.numericValue, second.numericValue)) {
+          hasConflict = true;
+          break;
+        }
+      }
+    }
+    if (hasConflict) conflicting.push(target.id);
+  }
+  return conflicting;
+}
+
 export function validateTemporalEvidence(evidence = [], sources = [], targets = [], referenceDate = new Date(), history = []) {
   const validClaims = (Array.isArray(evidence) ? evidence : [])
     .map((claim) => validateClaim(claim, sources, history, targets, referenceDate))
@@ -416,6 +437,18 @@ export function validateTemporalEvidence(evidence = [], sources = [], targets = 
     if (!firstClaims.length) reasons.push('missing_grounded_evidence:' + firstTarget.id);
     if (!secondClaims.length) reasons.push('missing_grounded_evidence:' + secondTarget.id);
     return { verified: false, reasons, claims: validClaims, pair: null };
+  }
+
+  // Do not cherry-pick the first matching source when equally scoped sources
+  // disagree about the value for the same requested observation period.
+  const conflictingPeriods = conflictingObservationPeriods(validClaims, [firstTarget, secondTarget]);
+  if (conflictingPeriods.length) {
+    return {
+      verified: false,
+      reasons: conflictingPeriods.map((periodId) => 'conflicting_observations:' + periodId),
+      claims: validClaims,
+      pair: null,
+    };
   }
 
   for (const first of firstClaims) {
