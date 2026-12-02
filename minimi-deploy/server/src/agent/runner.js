@@ -52,6 +52,10 @@ function buildTemporalUncertaintyAnswer({ evidenceCheck, targets, backedPeriods,
       const id = reason.slice('missing_grounded_evidence:'.length);
       const target = (targets || []).find((item) => item.id === id);
       details.push('I could not verify an observation for ' + (target?.label || 'one requested period') + '.');
+    } else if (reason.startsWith('conflicting_observations:')) {
+      const id = reason.slice('conflicting_observations:'.length);
+      const target = (targets || []).find((item) => item.id === id);
+      details.push('Sources disagree on the value for ' + (target?.label || 'one requested period') + '; I cannot select one without resolving the discrepancy.');
     } else if (reason.startsWith('not_like_for_like:')) {
       const fields = reason.slice('not_like_for_like:'.length).split(',');
       const labels = {
