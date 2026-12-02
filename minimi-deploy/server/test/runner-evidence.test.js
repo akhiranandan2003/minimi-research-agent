@@ -60,7 +60,7 @@ function webClaim({ citation, value, period, unit = '%', source }) {
   };
 }
 
-function createRunner({ responses, latest = latestSource, extractor, saved = [] }) {
+function createRunner({ responses, latest = latestSource, baselineSources = [baselineSource], extractor, saved = [] }) {
   const { client, requests } = mockClient(responses);
   const searched = [];
   const runAgent = createAgentRunner({
@@ -68,7 +68,7 @@ function createRunner({ responses, latest = latestSource, extractor, saved = [] 
     search: async (raw) => {
       const query = JSON.parse(raw).query;
       searched.push(query);
-      return query.includes('2020') ? [baselineSource] : [latest];
+      return query.includes('2020') ? baselineSources : [latest];
     },
     getHistory: async () => [],
     saveMessage: async (message) => saved.push(message),
@@ -221,6 +221,42 @@ test('temporal runner rejects citations attached to the wrong observation', asyn
   assert.match(result.answer, /supporting citations/);
   assert.doesNotMatch(result.answer, /2\.1% in 2020 \[2\]/);
   assert.equal(fixture.saved[1].metadata.temporalEvidence.verified, false);
+});
+
+test('temporal runner refuses to select one of two conflicting same-period source values', async () => {
+  const conflictingBaselineSource = {
+    ...baselineSource,
+    url: 'https://stats.example/cpi-2020-revised',
+    content: '2020 annual CPI inflation for all urban consumers in the United States was 2.5% annual average.',
+  };
+  const fixture = createRunner({
+    responses: [
+      { id: 'baseline-search', output: [functionCall('baseline', 'official CPI inflation 2020 annual')] },
+      { id: 'latest-search', output: [functionCall('latest', 'latest CPI inflation 2025 annual')] },
+      { id: 'search-complete', output: [], output_text: 'Draft must not resolve conflicting observations.' },
+    ],
+    baselineSources: [baselineSource, conflictingBaselineSource],
+    extractor: async () => ({
+      answer: 'CPI inflation was 2.1% in 2020 [1] and 3.0% in 2025 [3].',
+      uncertainty: null,
+      evidence: [
+        webClaim({ citation: 1, value: '2.1%', period: '2020 annual', source: baselineSource }),
+        webClaim({ citation: 2, value: '2.5%', period: '2020 annual', source: conflictingBaselineSource }),
+        webClaim({ citation: 3, value: '3.0%', period: '2025 annual', source: latestSource }),
+      ],
+    }),
+  });
+
+  const result = await fixture.runAgent({
+    ...userContext,
+    conversationId: 'conversation-evidence-conflicting-observations',
+    message: 'Compare CPI inflation in 2020 with the latest available figure.',
+  });
+
+  assert.match(result.answer, /Sources disagree on the value for 2020/);
+  assert.doesNotMatch(result.answer, /2\.1|2\.5|3\.0|0\.9|42\.86/);
+  assert.equal(fixture.saved[1].metadata.temporalEvidence.verified, false);
+  assert.deepEqual(fixture.saved[1].metadata.temporalEvidence.reasons, ['conflicting_observations:year:2020']);
 });
 
 test('temporal runner rejects a numeric change that is not derived from the validated pair', async () => {
