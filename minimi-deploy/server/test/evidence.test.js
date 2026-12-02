@@ -190,6 +190,42 @@ test('different units fail closed even when both periods and values are grounded
   assert.equal(result.pair, null);
 });
 
+test('conflicting values for the same period and dimensions fail closed', () => {
+  const conflictingBaselineSource = {
+    ...baselineSource,
+    citation: 3,
+    url: 'https://stats.example/cpi-2020-revised',
+    content: '2020 annual CPI inflation for all urban consumers in the United States was 2.5% annual average.',
+  };
+  const result = validateTemporalEvidence([
+    claim(baselineSource, { citation: 1 }),
+    claim(conflictingBaselineSource, { citation: 3, value: '2.5%', period: '2020 annual' }),
+    claim(latestSource, { citation: 2 }),
+  ], [baselineSource, latestSource, conflictingBaselineSource], targets, referenceDate);
+
+  assert.equal(result.verified, false);
+  assert.deepEqual(result.reasons, ['conflicting_observations:year:2020']);
+  assert.equal(result.pair, null);
+  assert.equal(result.claims.length, 3);
+});
+
+test('corroborating sources with the same value do not create a conflict', () => {
+  const corroboratingBaselineSource = {
+    ...baselineSource,
+    citation: 3,
+    url: 'https://stats.example/cpi-2020-mirror',
+  };
+  const result = validateTemporalEvidence([
+    claim(baselineSource, { citation: 1 }),
+    claim(corroboratingBaselineSource, { citation: 3, value: '2.10%', period: '2020 annual' }),
+    claim(latestSource, { citation: 2 }),
+  ], [baselineSource, latestSource, corroboratingBaselineSource], targets, referenceDate);
+
+  assert.equal(result.verified, true, JSON.stringify(result));
+  assert.equal(result.pair.first.numericValue, 2.1);
+  assert.equal(result.pair.second.numericValue, 3);
+});
+
 test('percent and percentage-point units are distinct during evidence extraction', () => {
   const baselinePointsSource = {
     ...baselineSource,
