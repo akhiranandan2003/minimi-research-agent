@@ -333,8 +333,15 @@ function claimObservationIsMentioned(answer, claim) {
 
     if (claim.evidenceType === 'web') {
       if (!Number.isInteger(claim.sourceCitation)) return false;
-      const nearestCitation = nearestMatch(citationMatches, nearestYear.index);
-      if (!nearestCitation || Number(nearestCitation[1]) !== claim.sourceCitation) continue;
+      // Bind the citation to this observation itself. A citation elsewhere in
+      // the answer (even if it is the nearest citation to the year) must not be
+      // borrowed to validate an unsupported observation.
+      const citation = citationMatches.find((candidate) => {
+        if (candidate.index < nearestYear.index) return false;
+        const gap = text.slice(nearestYear.index + nearestYear[0].length, candidate.index);
+        return gap.length <= 24 && !/[.!?;\n]/.test(gap);
+      });
+      if (!citation || Number(citation[1]) !== claim.sourceCitation) continue;
     }
     return true;
   }
