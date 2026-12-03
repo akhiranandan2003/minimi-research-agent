@@ -137,6 +137,23 @@ test('final answer must state both grounded observations and attach each citatio
   ), false);
 });
 
+test('web citation cannot be borrowed from a different observation later in the answer', () => {
+  const result = validateTemporalEvidence([
+    claim(baselineSource, { citation: 1 }),
+    claim(latestSource, { citation: 2 }),
+  ], [baselineSource, latestSource], targets, referenceDate);
+
+  assert.equal(result.verified, true);
+  assert.equal(validateTemporalAnswerEvidenceMentions(
+    'CPI inflation was 2.1% in 2020, while the later figure was 3.0% in 2025 [1] [2].',
+    result.pair,
+  ), false);
+  assert.equal(validateTemporalAnswerEvidenceMentions(
+    'CPI inflation was 2.1% in 2020 [1] and 3.0% in 2025 [2].',
+    result.pair,
+  ), true);
+});
+
 test('answer validation rejects nearby values instead of rounding them into a match', () => {
   const result = validateTemporalEvidence([
     claim(baselineSource, { citation: 1 }),
