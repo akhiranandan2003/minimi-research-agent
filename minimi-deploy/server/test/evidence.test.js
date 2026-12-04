@@ -510,7 +510,7 @@ test('a citation cannot be borrowed across another observation in the same sente
     first: result.pair.first,
     second: { ...result.pair.second, evidenceType: 'conversation', sourceCitation: null },
   };
-  const borrowedCitation = 'The historical value was 2.1% in 2020 and the stored latest value was 3.0% in 2025 [1].';
+  const borrowedCitation = 'The values were 2.1% in 2020 and 3.0% in 2025 [1].';
   assert.equal(validateTemporalAnswerEvidenceMentions(borrowedCitation, pairWithStoredLatest), false);
 
   const attachedCitation = 'The historical value was 2.1% in 2020 [1] and the stored latest value was 3.0% in 2025.';
