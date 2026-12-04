@@ -506,16 +506,14 @@ test('a citation cannot be borrowed across another observation in the same sente
   ], [baselineSource, latestSource], targets, referenceDate);
   assert.equal(result.verified, true);
 
-  const borrowedCitation = 'You previously reported 2.1% in 2020 and the current value is 3.0% in 2025 [1].';
-  assert.equal(validateTemporalAnswerEvidenceMentions(borrowedCitation, {
-    first: { ...result.pair.first, evidenceType: 'conversation', sourceCitation: null },
-    second: result.pair.second,
-  }), false);
+  const pairWithStoredLatest = {
+    first: result.pair.first,
+    second: { ...result.pair.second, evidenceType: 'conversation', sourceCitation: null },
+  };
+  const borrowedCitation = 'The historical value was 2.1% in 2020 and the stored latest value was 3.0% in 2025 [1].';
+  assert.equal(validateTemporalAnswerEvidenceMentions(borrowedCitation, pairWithStoredLatest), false);
 
-  const attachedCitations = 'You previously reported 2.1% in 2020; the current value is 3.0% in 2025 [2].';
-  assert.equal(validateTemporalAnswerEvidenceMentions(attachedCitations, {
-    first: { ...result.pair.first, evidenceType: 'conversation', sourceCitation: null },
-    second: result.pair.second,
-  }), true);
+  const attachedCitation = 'The historical value was 2.1% in 2020 [1] and the stored latest value was 3.0% in 2025.';
+  assert.equal(validateTemporalAnswerEvidenceMentions(attachedCitation, pairWithStoredLatest), true);
 });
 
