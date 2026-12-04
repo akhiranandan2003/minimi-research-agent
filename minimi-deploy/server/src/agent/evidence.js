@@ -339,7 +339,7 @@ function claimObservationIsMentioned(answer, claim) {
       const citation = citationMatches.find((candidate) => {
         if (candidate.index < nearestYear.index) return false;
         const gap = text.slice(nearestYear.index + nearestYear[0].length, candidate.index);
-        return gap.length <= 24 && !/[.!?;\n]/.test(gap);
+        return /^[\\s),:–—-]*$/.test(gap);
       });
       if (!citation || Number(citation[1]) !== claim.sourceCitation) continue;
     }
