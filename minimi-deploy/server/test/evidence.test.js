@@ -498,3 +498,24 @@ test('scalar evidence values still accept grouped numbers and explicit unit suff
   assert.equal(result.verified, false);
   assert.ok(result.reasons.includes('not_like_for_like:unit'));
 });
+
+test('a citation cannot be borrowed across another observation in the same sentence', () => {
+  const result = validateTemporalEvidence([
+    claim(baselineSource, { citation: 1 }),
+    claim(latestSource, { citation: 2 }),
+  ], [baselineSource, latestSource], targets, referenceDate);
+  assert.equal(result.verified, true);
+
+  const borrowedCitation = 'You previously reported 2.1% in 2020 and the current value is 3.0% in 2025 [1].';
+  assert.equal(validateTemporalAnswerEvidenceMentions(borrowedCitation, {
+    first: { ...result.pair.first, evidenceType: 'conversation', sourceCitation: null },
+    second: result.pair.second,
+  }), false);
+
+  const attachedCitations = 'You previously reported 2.1% in 2020; the current value is 3.0% in 2025 [2].';
+  assert.equal(validateTemporalAnswerEvidenceMentions(attachedCitations, {
+    first: { ...result.pair.first, evidenceType: 'conversation', sourceCitation: null },
+    second: result.pair.second,
+  }), true);
+});
+
