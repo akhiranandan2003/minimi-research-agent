@@ -173,6 +173,12 @@ function periodForClaim(claim, source, targets, referenceDate) {
     if (year >= currentYear - 1 || cue.test(sourceText)) return latest.id;
   }
 
+  // When the user names an explicit historical year, never let a nearby
+  // year silently satisfy that target. For example, 2019 must not stand in
+  // for a requested 2020 baseline merely because both are historical.
+  const hasExplicitYearTarget = targets.some((target) => target.id.startsWith('year:'));
+  if (hasExplicitYearTarget) return null;
+
   const baseline = targets.find((target) => target.id === 'baseline');
   const currentYear = (referenceDate instanceof Date ? referenceDate : new Date(referenceDate)).getUTCFullYear();
   if (baseline && year < currentYear - 1) return baseline.id;
