@@ -354,6 +354,26 @@ test('fabricated evidence quotes and values are rejected', () => {
   assert.equal(result.claims.length, 1);
 });
 
+test('a neighboring historical year cannot satisfy an explicitly requested baseline year', () => {
+  const wrongYearSource = {
+    ...baselineSource,
+    title: '2019 annual CPI inflation for all urban consumers in the United States',
+    content: '2019 annual CPI inflation for all urban consumers in the United States was 2.1% annual average.',
+  };
+  const wrongYearClaim = claim(wrongYearSource, {
+    citation: 1,
+    period: '2019 annual',
+    quote: wrongYearSource.content,
+  });
+  const result = validateTemporalEvidence([
+    wrongYearClaim,
+    claim(latestSource, { citation: 2 }),
+  ], [wrongYearSource, latestSource], targets, referenceDate);
+
+  assert.equal(result.verified, false);
+  assert.ok(result.reasons.includes('missing_grounded_evidence:year:2020'));
+});
+
 test('a stale publication cannot substantiate the latest observation period', () => {
   const staleSource = { ...latestSource, publishedDate: '2022-10-15' };
   const result = validateTemporalEvidence([
