@@ -56,11 +56,12 @@ export async function queryConversationHistory(supabase, userId, conversationId,
       .order('created_at', { ascending: false })
       .limit(30);
 
+    // Do not silently degrade to recent messages when a question requires older memory.
+    // Partial history could make the model claim that a stored fact was never mentioned.
     if (relevantResult.error) {
-      console.warn('[memory] Full-text history lookup failed:', relevantResult.error.message);
-    } else {
-      combined.push(...(relevantResult.data || []));
+      throw new Error('Could not search relevant conversation history: ' + relevantResult.error.message);
     }
+    combined.push(...(relevantResult.data || []));
   }
 
   const unique = new Map();
