@@ -96,7 +96,7 @@ test('history-only wording with no useful search terms performs only the recent 
   assert.equal(calls[0].limit, 40);
 });
 
-test('full-text lookup errors preserve recent history instead of failing the chat', async () => {
+test('full-text lookup errors fail closed instead of presenting incomplete memory as complete', async () => {
   const rows = [
     { id: '5', role: 'assistant', content: 'Recent stored answer', created_at: '2026-11-18T10:00:00Z' },
   ];
@@ -104,28 +104,19 @@ test('full-text lookup errors preserve recent history instead of failing the cha
     { data: rows, error: null },
     { data: null, error: { message: 'simulated full-text index error' } },
   ]);
-  const warnings = [];
-  const originalWarn = console.warn;
-  console.warn = (...args) => warnings.push(args);
 
-  try {
-    const history = await queryConversationHistory(
+  await assert.rejects(
+    queryConversationHistory(
       supabase,
       ownerId,
       conversationId,
       40,
       'Find my earlier visa eligibility discussion',
-    );
-    assert.deepEqual(history, rows);
-    assert.equal(calls.length, 2);
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0].join(' '), /Full-text history lookup failed/);
-    assert.doesNotMatch(warnings[0].join(' '), /secret|token|password/i);
-  } finally {
-    console.warn = originalWarn;
-  }
+    ),
+    /Could not search relevant conversation history: simulated full-text index error/,
+  );
+  assert.equal(calls.length, 2);
 });
-
 test('a failure in the primary recent-history query is surfaced clearly', async () => {
   const { supabase } = createSupabase([
     { data: null, error: { message: 'database unavailable' } },
