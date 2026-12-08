@@ -230,18 +230,15 @@ test('memory retrieval combines recent context with older matching database rows
   assert.equal(calls[1].limit, 30);
 });
 
-test('memory retrieval falls back to recent real rows if full-text search fails', async () => {
-  const originalWarn = console.warn;
-  console.warn = () => {};
-  try {
-    const recent = { data: [{ id: 9, role: 'user', content: 'Stored recent message', created_at: '2026-01-01T00:00:00Z' }], error: null };
-    const failedSearch = { data: null, error: { message: 'FTS unavailable' } };
-    const { client } = fakeSupabase([recent, failedSearch]);
-    const rows = await queryConversationHistory(client, 'user-123', 'conversation-123', 20, 'What did I say about React earlier?');
-    assert.deepEqual(rows.map((row) => row.content), ['Stored recent message']);
-  } finally {
-    console.warn = originalWarn;
-  }
+test('memory retrieval fails closed when full-text search fails', async () => {
+  const recent = { data: [{ id: 9, role: 'user', content: 'Stored recent message', created_at: '2026-01-01T00:00:00Z' }], error: null };
+  const failedSearch = { data: null, error: { message: 'FTS unavailable' } };
+  const { client } = fakeSupabase([recent, failedSearch]);
+
+  await assert.rejects(
+    queryConversationHistory(client, 'user-123', 'conversation-123', 20, 'What did I say about React earlier?'),
+    /Could not search relevant conversation history: FTS unavailable/,
+  );
 });
 
 test('a failure to retrieve recent conversation history is surfaced', async () => {
