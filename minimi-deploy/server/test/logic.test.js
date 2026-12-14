@@ -32,6 +32,21 @@ test('historical questions are detected without assuming missing memories', () =
   assert.equal(isHistoricalQuestion('Explain React hooks'), false);
 });
 
+test('common decision and recap wording is routed to stored conversation memory', () => {
+  const prompts = [
+    'What did we decide about the project architecture?',
+    'What was the tech stack we chose?',
+    'Which project did I mention in our earlier discussion?',
+    'Summarize our previous conversation about Minimi.',
+    'Remind me what we discussed about Supabase.',
+  ];
+  for (const prompt of prompts) {
+    assert.equal(isHistoricalQuestion(prompt), true, prompt);
+    assert.equal(chooseToolMode({ historical: true, temporal: isTemporalComparisonQuestion(prompt) }), 'none', prompt);
+  }
+  assert.equal(isHistoricalQuestion('What is the current React version?'), false);
+});
+
 test('history-only questions do not trigger a temporal web comparison', () => {
   assert.equal(isHistoricalQuestion('What did I tell you earlier about my target weight?'), true);
   assert.equal(isTemporalComparisonQuestion('What did I tell you earlier about my target weight?'), false);
