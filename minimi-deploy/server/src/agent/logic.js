@@ -25,7 +25,8 @@ const HISTORY_STOP_WORDS = new Set([
 ]);
 
 export function isHistoricalQuestion(text = '') {
-  return /\b(what did i (say|tell|ask)|what have i (said|told|asked)|earlier|previously|last time|in our (last|previous) chat|do you remember|what was my|find (the|a) (message|thing) i|when did i mention)\b/i.test(text);
+  const value = String(text);
+  return /\b(?:what did i (?:say|tell|ask)|what have i (?:said|told|asked)|earlier|previously|last time|in our (?:last|previous|earlier) (?:chat|conversation|discussion)|do you remember|what was my|find (?:the|a) (?:message|thing) i|when did i mention|what did (?:we|i) (?:decide|choose|discuss|agree|build|work on)|what (?:was|were) (?:the|our) .{0,60}\b(?:we|i) (?:discussed|decided|chose|agreed|mentioned)|which .{0,40}\b(?:did i mention|did we choose|had we discussed)|summari[sz]e (?:our|the) (?:previous|earlier|last) (?:chat|conversation|discussion)|remind me what (?:we|i) (?:said|decided|discussed|chose))\b/i.test(value);
 }
 
 // A plain memory request containing 'earlier' must not trigger a web comparison.
